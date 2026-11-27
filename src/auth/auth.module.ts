@@ -8,34 +8,22 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
-
 @Module({
-  controllers: [ AuthController ],
-  providers: [ AuthService, JwtStrategy],
-  imports: [ 
-
+  controllers: [AuthController],
+  providers: [AuthService, JwtStrategy],
+  imports: [
     ConfigModule,
-
-    TypeOrmModule.forFeature([ User ]),
-
-    PassportModule.register({ defaultStrategy: 'jwt'}),
-
+    TypeOrmModule.forFeature([User]),
+    PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.get('JWT:SECRET'),
-        signOptions:{
-          expiresIn: '2h',
-        }
-
-      })
+        secret: configService.get('JWT_SECRET'),
+        signOptions: { expiresIn: '2h' },
+      }),
     }),
-
-    
   ],
-  exports: [TypeOrmModule, JwtModule, PassportModule, JwtStrategy]
+  exports: [TypeOrmModule, JwtModule, PassportModule, JwtStrategy, AuthService],
 })
-export class AuthModule {
-
-}
+export class AuthModule {}

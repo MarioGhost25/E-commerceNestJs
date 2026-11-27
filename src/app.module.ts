@@ -1,15 +1,11 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { ProductModule } from './product/product.module';
-import { ShoppingCartModule } from './shopping-cart/shopping-cart.module';
-import { PaymentModule } from './payment/payment.module';
 import { AuthModule } from './auth/auth.module';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { joiValidationSchema } from './config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-
-
+import { PostModule } from './post/post.module';
 
 @Module({
   imports: [
@@ -17,20 +13,22 @@ import { TypeOrmModule } from '@nestjs/typeorm';
       validationSchema: joiValidationSchema,
     }),
 
-    TypeOrmModule.forRoot({
-      type:'postgres',
-      host: process.env.DB_HOST,
-      port: +(process.env.DB_PORT || 5432),
-      database: process.env.DB_NAME,
-      username: process.env.DB_USERNAME,
-      password: process.env.DB_PASSWORD,
-      autoLoadEntities: true,
-      synchronize: true,
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => ({
+        type: 'postgres',
+        host: configService.get('DB_HOST'),
+        port: +(configService.get<number>('DB_PORT') || 5432),
+        database: configService.get<string>('DB_NAME'),
+        username: configService.get<string>('DB_USERNAME'),
+        password: configService.get<string>('DB_PASSWORD'),
+        autoLoadEntities: true,
+        synchronize: true,
+      }),
+      inject: [ConfigService],
     }),
-    ProductModule,
-    ShoppingCartModule,
-    PaymentModule,
     AuthModule,
+    PostModule,
   ],
   controllers: [AppController],
   providers: [AppService],

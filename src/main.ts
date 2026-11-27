@@ -8,6 +8,7 @@ async function bootstrap() {
 
   app.useGlobalPipes(
     new ValidationPipe({
+      transform: true,
       whitelist: true,
       forbidNonWhitelisted: true,
     }),
@@ -19,4 +20,7 @@ async function bootstrap() {
   console.log(`🚀 App running on: http://0.0.0.0:${port}`);
 }
 
-bootstrap();
+bootstrap().catch((error: unknown) => {
+  console.error('Application startup failed', error);
+  process.exitCode = 1;
+});
