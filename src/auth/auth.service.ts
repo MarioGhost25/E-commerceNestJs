@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 
 import * as bcrypt from 'bcrypt';
+import { isUUID } from 'class-validator';
 
 import { LoginAuthDto, RegisterUserDto } from './dto';
 import { QueryFailedError, Repository } from 'typeorm';
@@ -38,7 +39,14 @@ export class AuthService {
         id: user.id,
         name,
         email,
-        token: this.getJwtToken({ id: user.id }),
+        accessToken: this.getJwtAccessToken({
+          id: user.id,
+          token: 'accessToken',
+        }),
+        refreshToken: this.getJwtRefreshToken({
+          id: user.id,
+          token: 'refreshToken',
+        }),
       };
     } catch (error) {
       if (
@@ -68,7 +76,14 @@ export class AuthService {
       id: user.id,
       name: user.name,
       email: user.email,
-      token: this.getJwtToken({ id: user.id }),
+      accessToken: this.getJwtAccessToken({
+        id: user.id,
+        token: 'accessToken',
+      }),
+      refreshToken: this.getJwtRefreshToken({
+        id: user.id,
+        token: 'refreshToken',
+      }),
     };
   }
 
@@ -82,8 +97,40 @@ export class AuthService {
     return user;
   }
 
-  private getJwtToken(payload: JwtPayload) {
-    const token = this.jwtService.sign(payload);
+  async refreshToken(refreshToken: string) {
+    if (!refreshToken)
+      throw new UnauthorizedException('Refresh token is required');
+
+    let payload: JwtPayload;
+    try {
+      payload = this.jwtService.verify<JwtPayload>(refreshToken);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+    if (payload.token !== 'refreshToken' || !isUUID(payload.id)) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const user = await this.findUser(payload.id);
+    return {
+      accessToken: this.getJwtAccessToken({
+        id: user.id,
+        token: 'accessToken',
+      }),
+    };
+  }
+
+  private getJwtAccessToken(payload: JwtPayload) {
+    const token = this.jwtService.sign(payload, {
+      expiresIn: '10m',
+    });
+    return token;
+  }
+
+  private getJwtRefreshToken(payload: JwtPayload) {
+    const token = this.jwtService.sign(payload, {
+      expiresIn: '1h',
+    });
     return token;
   }
 }

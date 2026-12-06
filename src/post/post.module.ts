@@ -9,6 +9,6 @@ import { AuthModule } from 'src/auth/auth.module';
   imports: [TypeOrmModule.forFeature([Post]), AuthModule],
   controllers: [PostController],
   providers: [PostService],
-  exports: [TypeOrmModule],
+  exports: [TypeOrmModule, PostService],
 })
 export class PostModule {}

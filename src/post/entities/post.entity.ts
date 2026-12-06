@@ -8,6 +8,11 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+export enum AuctionStatus {
+  Open = 'open',
+  Closed = 'closed',
+}
+
 @Entity('posts')
 export class Post {
   @PrimaryGeneratedColumn('uuid')
@@ -22,6 +27,9 @@ export class Post {
   // Preserve the existing database column; PostgreSQL numeric values are strings.
   @Column('decimal', { name: 'price' })
   startingPrice!: string;
+
+  @Column({ type: 'enum', enum: AuctionStatus, default: AuctionStatus.Open })
+  status!: AuctionStatus;
 
   @Column('text', { nullable: true })
   image!: string | null;

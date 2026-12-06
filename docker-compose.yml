@@ -14,3 +14,8 @@
        - ./postgres:/data/db
      ports:
        - "127.0.0.1:${DB_PORT:-5433}:5432"
+
+   redis:
+     image: redis:7-alpine
+     ports:
+       - "127.0.0.1:6379:6379"

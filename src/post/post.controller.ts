@@ -11,6 +11,7 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  Req,
 } from '@nestjs/common';
 import { PostService } from './post.service';
 import { CreatePostDto } from './dto/create-post.dto';
@@ -18,13 +19,21 @@ import { UpdatePostDto } from './dto/update-post.dto';
 import { ListPostsDto } from './dto/list-posts.dto';
 import { CurrentUser } from '../auth/decorators/get-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { Request } from 'express';
+import { extractJwtFromCookie } from 'src/auth/security/cookie.helper';
 @UseGuards(JwtAuthGuard)
 @Controller('post')
 export class PostController {
   constructor(private readonly postService: PostService) {}
 
   @Post(['', 'create-post'])
-  create(@Body() dto: CreatePostDto, @CurrentUser('id') userId: string) {
+  create(
+    @Body() dto: CreatePostDto,
+    @Req() req: Request, 
+    @CurrentUser('id') userId: string
+  ) {
+    const token = extractJwtFromCookie(req);
+    
     return this.postService.create(dto, userId);
   }
 

@@ -11,7 +11,8 @@ import { isUUID } from 'class-validator';
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
-    @InjectRepository(User) private readonly userRepository: Repository<User>,
+    @InjectRepository(User) 
+    private readonly userRepository: Repository<User>,
     configService: ConfigService,
   ) {
     const secret = configService.get<string>('JWT_SECRET');
@@ -23,7 +24,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
   async validate(payload: JwtPayload): Promise<User> {
-    if (!payload || typeof payload.id !== 'string' || !isUUID(payload.id)) {
+    if (
+      !payload || 
+      typeof payload.id !== 'string' || 
+      !isUUID(payload.id) || 
+      payload.token !== 'accessToken'
+    ) {
       throw new UnauthorizedException('Token not valid');
     }
     const { id } = payload;

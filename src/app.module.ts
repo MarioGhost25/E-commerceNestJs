@@ -6,6 +6,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { joiValidationSchema } from './config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PostModule } from './post/post.module';
+import { BidsModule } from './bids/bids.module';
+import { RedisModule } from './redis/redis.module';
 
 @Module({
   imports: [
@@ -29,6 +31,8 @@ import { PostModule } from './post/post.module';
     }),
     AuthModule,
     PostModule,
+    BidsModule,
+    RedisModule,
   ],
   controllers: [AppController],
   providers: [AppService],

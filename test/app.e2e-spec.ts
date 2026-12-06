@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as request from 'supertest';
+import cookieParser = require('cookie-parser');
 import type { Server } from 'node:http';
 import * as bcrypt from 'bcrypt';
 import { QueryFailedError } from 'typeorm';
@@ -57,6 +58,7 @@ describe('Auth and Post HTTP', () => {
       ],
     }).compile();
     app = module.createNestApplication();
+    app.use(cookieParser());
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,
@@ -66,7 +68,7 @@ describe('Auth and Post HTTP', () => {
     );
     await app.init();
     jwt = module.get(JwtService);
-    token = jwt.sign({ id: user.id });
+    token = jwt.sign({ id: user.id, token: 'accessToken' });
   });
   beforeEach(() => {
     jest.resetAllMocks();
@@ -146,6 +148,8 @@ describe('Auth and Post HTTP', () => {
       .expect(201);
     expect((response.body as Record<string, unknown>).password).toBeUndefined();
     expect((response.body as Record<string, unknown>).id).toBe(user.id);
+    expect(response.body.refreshToken).toBeUndefined();
+    expect(response.headers['set-cookie'][0]).toMatch(/HttpOnly/);
     const saved = (users.save.mock.calls as [{ password: string }][])[0][0];
     expect(saved.password).not.toBe('Password123');
     expect(await bcrypt.compare('Password123', saved.password)).toBe(true);
@@ -159,10 +163,32 @@ describe('Auth and Post HTTP', () => {
       .post('/auth/login')
       .send({ email: user.email, password: 'Password123' })
       .expect(200);
-    expect((response.body as Record<string, unknown>).token).toEqual(
+    expect((response.body as Record<string, unknown>).accessToken).toEqual(
       expect.any(String),
     );
     expect((response.body as Record<string, unknown>).password).toBeUndefined();
+  });
+  it('renews a session with the login cookie and accepts the renewed access token', async () => {
+    users.findOne.mockResolvedValueOnce({ ...user, password: await bcrypt.hash('Password123', 4) })
+      .mockResolvedValueOnce(user);
+    const client = request.agent(app.getHttpServer());
+    const login = await client.post('/auth/login')
+      .send({ email: user.email, password: 'Password123' }).expect(200);
+    expect(login.body.refreshToken).toBeUndefined();
+    const renewed = await client.post('/auth/refresh').expect(200);
+    await client.get('/auth/me').auth(renewed.body.accessToken, { type: 'bearer' }).expect(200);
+  });
+  it('rejects missing, invalid, expired and wrong-purpose refresh credentials', async () => {
+    const http = request(app.getHttpServer());
+    await http.post('/auth/refresh').expect(401);
+    const refresh = { id: user.id, token: 'refreshToken' };
+    const invalidCookies = ['invalid', token, jwt.sign(refresh, { expiresIn: -1 }),
+      jwt.sign({ ...refresh, id: 'invalid' })];
+    for (const value of invalidCookies) {
+      await http.post('/auth/refresh').set('Cookie', 'jwt=' + value).expect(401);
+    }
+    await http.get('/auth/me').auth(jwt.sign(refresh), { type: 'bearer' }).expect(401);
+    expect(users.findOne).not.toHaveBeenCalled();
   });
   it('uses the same error for unknown email and wrong password', async () => {
     users.findOne.mockResolvedValue(null);
